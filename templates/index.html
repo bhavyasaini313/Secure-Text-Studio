@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SecureText Studio | Cyber Toolkit</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --neon: #00ffcc;
+            --bg-dark: #050a0f;
+            --card-bg: #101820;
+            --text-blue: #58a6ff;
+        }
+
+        body { 
+            background-color: var(--bg-dark); 
+            color: var(--text-blue); 
+            font-family: 'Segoe UI', sans-serif; 
+            text-align: center; 
+            padding: 20px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        .box { 
+            border: 1px solid var(--neon); 
+            padding: 30px; 
+            border-radius: 12px; 
+            background: var(--card-bg); 
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.15);
+        }
+
+        h1 { color: white; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 30px; }
+        
+        textarea, input, select { 
+            background: #0d1117; 
+            color: white; 
+            border: 1px solid #30363d; 
+            margin: 10px 0; 
+            padding: 12px; 
+            width: 100%; 
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button { 
+            background-color: var(--neon); 
+            color: #000; 
+            border: none; 
+            padding: 12px 25px; 
+            cursor: pointer; 
+            border-radius: 6px; 
+            font-weight: 900; 
+            width: 100%;
+            transition: 0.3s;
+        }
+
+        button:hover { opacity: 0.8; box-shadow: 0 0 10px var(--neon); }
+
+        .result-box { 
+            margin-top: 25px; 
+            padding: 20px; 
+            background: #000; 
+            border: 1px dashed var(--neon); 
+            color: var(--neon); 
+            word-wrap: break-word;
+            font-family: 'Courier New', monospace;
+        }
+
+        .chart-container {
+            margin-top: 30px;
+            background: #0d1117;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #161b22;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 SECURE TEXT STUDIO</h1>
+        
+        <div class="box">
+            <form method="POST">
+                <textarea name="message" rows="4" placeholder="Type message here..." required>{{ request.form.get('message', '') }}</textarea>
+                
+                <input type="text" name="shift" placeholder="Key (Number/Word) or Pass Length" value="{{ request.form.get('shift', '') }}">
+                
+                <select name="mode">
+                    <option value="encrypt" {% if request.form.get('mode') == 'encrypt' %}selected{% endif %}>Caesar Encrypt</option>
+                    <option value="decrypt" {% if request.form.get('mode') == 'decrypt' %}selected{% endif %}>Caesar Decrypt</option>
+                    <option value="vigenere_enc" {% if request.form.get('mode') == 'vigenere_enc' %}selected{% endif %}>Vigenere Encrypt</option>
+                    <option value="vigenere_dec" {% if request.form.get('mode') == 'vigenere_dec' %}selected{% endif %}>Vigenere Decrypt</option>
+                    <option value="hash" {% if request.form.get('mode') == 'hash' %}selected{% endif %}>SHA-256 Hash (Integrity)</option>
+                    <option value="base64_enc" {% if request.form.get('mode') == 'base64_enc' %}selected{% endif %}>Base64 Encode</option>
+                    <option value="base64_dec" {% if request.form.get('mode') == 'base64_dec' %}selected{% endif %}>Base64 Decode</option>
+                    <option value="password_gen" {% if request.form.get('mode') == 'password_gen' %}selected{% endif %}>Secure Password Generator</option>
+                    <option value="brute" {% if request.form.get('mode') == 'brute' %}selected{% endif %}>Brute Force Attack</option>
+                </select>
+                
+                <button type="submit">PROCESS DATA</button>
+            </form>
+
+            {% if result %}
+            <div class="result-box">
+                <strong style="color: white;">OUTPUT:</strong><br>
+                <span id="generatedOutput">{{ result }}</span>
+            </div>
+
+            {% if request.form.get('mode') == 'hash' %}
+            <div style="margin-top: 20px; border-top: 1px solid #30363d; padding-top: 15px;">
+                <input type="text" id="verifyHash" placeholder="Paste hash to verify..." style="width: 75%;">
+                <button type="button" onclick="checkMatch()" style="width: 20%; background: #30363d; color: white;">Verify</button>
+                <div id="matchStatus" style="margin-top: 10px;"></div>
+            </div>
+            {% endif %}
+            {% endif %}
+
+            {% if brute_results %}
+            <div class="result-box" style="text-align: left; max-height: 250px; overflow-y: auto;">
+                <strong style="color: #ffca28;">📂 BRUTE FORCE RESULTS:</strong><br><br>
+                {% for shift, val in brute_results.items() %}
+                    <code>Shift {{ shift }}:</code> {{ val }}<br>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="chart-container">
+            <h3 style="color: white;">Frequency Analysis (%)</h3>
+            <canvas id="freqChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+       // This function handles the "Check Match" button for hashes
+    function checkMatch() {
+        const generated = document.getElementById('generatedOutput').innerText.trim();
+        const userPaste = document.getElementById('verifyHash').value.trim();
+        const status = document.getElementById('matchStatus');
+        
+        if (userPaste === "") {
+            status.innerHTML = "⚠️ Please paste a hash first.";
+            status.style.color = "orange";
+            return;
+        }
+
+        if (userPaste === generated) {
+            status.innerHTML = "✅ AUTHENTIC: Data is original.";
+            status.style.color = "#2ea44f";
+        } else {
+            status.innerHTML = "❌ WARNING: Data has been altered!";
+            status.style.color = "#da3633";
+        }
+    }
+
+    // This section draws the Frequency Analysis Chart
+    const ctx = document.getElementById('freqChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+            datasets: [{
+                label: 'Letter Usage (%)',
+                // This connects the Python data to the visual chart
+                data: {{ chart_data | safe if chart_data else 'new Array(26).fill(0)' }},
+                backgroundColor: '#00ffcc',
+                borderColor: '#00ffcc',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, grid: { color: '#161b22' }, ticks: { color: '#58a6ff' } },
+                x: { ticks: { color: '#58a6ff' } }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+    </script>
+</body>
+</html>
